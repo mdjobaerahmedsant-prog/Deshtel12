@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DeshTel</string>
+    <string name="cd_app_logo">DeshTel Telecom Logo</string>
+    <string name="cd_promo_banner">Telecom Promotional Offer Banner</string>
+    <string name="cd_welcome_art">Telecom Wireless Connection Illustration</string>
+    <string name="cd_balance_visibility">Toggle wallet balance visibility</string>
+    <string name="cd_clear_input">Clear input</string>
+</resources>

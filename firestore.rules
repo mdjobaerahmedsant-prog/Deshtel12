@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOperator(op) {
+      return op in ['GP', 'ROBI', 'BANGLALINK', 'AIRTEL', 'TELETALK'];
+    }
+
+    function isValidWalletProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (data.balance is int || data.balance is float) &&
+             data.balance >= 0 &&
+             data.balance <= 1000000 &&
+             (data.totalCashback is int || data.totalCashback is float) &&
+             data.totalCashback >= 0 &&
+             data.totalCashback <= 1000000 &&
+             data.language in ['bn', 'en'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'type', 'operator', 'phoneNumber',
+               'simType', 'title', 'amount', 'cashback', 'trxId', 'status', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'type', 'operator', 'phoneNumber',
+               'simType', 'title', 'amount', 'cashback', 'trxId', 'status', 'createdAt'
+             ]) &&
+             data.userId is string &&
+             data.userId == userId &&
+             data.type in ['RECHARGE', 'DRIVE_PACK', 'ADD_MONEY'] &&
+             (isValidOperator(data.operator) || data.operator == 'WALLET') &&
+             data.phoneNumber is string &&
+             data.phoneNumber.size() <= 20 &&
+             data.simType in ['PREPAID', 'POSTPAID', 'SKITTO', 'WALLET'] &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             (data.amount is int || data.amount is float) &&
+             data.amount > 0 &&
+             data.amount <= 100000 &&
+             (data.cashback is int || data.cashback is float) &&
+             data.cashback >= 0 &&
+             data.cashback <= 10000 &&
+             data.trxId is string &&
+             data.trxId.size() >= 4 &&
+             data.trxId.size() <= 32 &&
+             data.status == 'SUCCESS' &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidSavedNumber(data, userId) {
+      return data.keys().hasAll(['userId', 'label', 'phoneNumber', 'operator', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'label', 'phoneNumber', 'operator', 'createdAt']) &&
+             data.userId is string &&
+             data.userId == userId &&
+             data.label is string &&
+             data.label.size() >= 1 &&
+             data.label.size() <= 40 &&
+             data.phoneNumber is string &&
+             data.phoneNumber.size() >= 11 &&
+             data.phoneNumber.size() <= 15 &&
+             isValidOperator(data.operator) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    // User Wallet Profile
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'balance', 'totalCashback', 'language', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'balance', 'totalCashback', 'language', 'createdAt', 'updatedAt']) &&
+                       incoming().balance <= 50000 &&
+                       incoming().totalCashback == 0 &&
+                       isValidWalletProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidWalletProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action: Wallet transaction (Add Money / Recharge / Drive Pack)
+                         incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'totalCashback', 'updatedAt']) ||
+                         // Action: User preference / profile update
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'language', 'updatedAt'])
+                       );
+
+      allow delete: if false;
+
+      // Immutable Telecom Transactions Ledger
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         isValidTransaction(incoming(), userId);
+        allow update, delete: if false;
+      }
+
+      // Saved Favorite Numbers
+      match /saved_numbers/{numberId} {
+        allow get: if isOwner(userId) && isValidId(numberId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(numberId) &&
+                         isValidSavedNumber(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(numberId);
+      }
+    }
+  }
+}

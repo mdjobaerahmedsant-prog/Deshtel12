@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "WalletProfile": {
+      "title": "WalletProfile",
+      "description": "Authenticated user telecom wallet balance, cashback totals, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the wallet owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the telecom user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional Google account email."
+        },
+        "balance": {
+          "type": "number",
+          "description": "Current wallet balance in BDT."
+        },
+        "totalCashback": {
+          "type": "number",
+          "description": "Cumulative cashback earned in BDT."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["bn", "en"],
+          "description": "Preferred UI language code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "balance", "totalCashback", "language", "createdAt", "updatedAt"]
+    },
+    "TelecomTransaction": {
+      "title": "TelecomTransaction",
+      "description": "Immutable ledger entry for mobile recharge, drive pack purchase, or wallet top-up.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["RECHARGE", "DRIVE_PACK", "ADD_MONEY"],
+          "description": "Transaction category."
+        },
+        "operator": {
+          "type": "string",
+          "enum": ["GP", "ROBI", "BANGLALINK", "AIRTEL", "TELETALK", "WALLET"],
+          "description": "Telecom operator or wallet source."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Recipient 11-digit mobile number or empty for add money."
+        },
+        "simType": {
+          "type": "string",
+          "enum": ["PREPAID", "POSTPAID", "SKITTO", "WALLET"],
+          "description": "SIM connection type."
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable offer or recharge summary."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Transaction amount in BDT."
+        },
+        "cashback": {
+          "type": "number",
+          "description": "Cashback credited in BDT."
+        },
+        "trxId": {
+          "type": "string",
+          "description": "Reference transaction code."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SUCCESS"],
+          "description": "Completion status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of transaction (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "type", "operator", "phoneNumber", "simType", "title", "amount", "cashback", "trxId", "status", "createdAt"]
+    },
+    "SavedNumber": {
+      "title": "SavedNumber",
+      "description": "User-saved favorite mobile number for quick 1-tap recharge.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "label": {
+          "type": "string",
+          "description": "Contact nickname or label."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "11-digit Bangladeshi mobile number."
+        },
+        "operator": {
+          "type": "string",
+          "enum": ["GP", "ROBI", "BANGLALINK", "AIRTEL", "TELETALK"],
+          "description": "Telecom operator code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "label", "phoneNumber", "operator", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/WalletProfile" },
+      "description": "Per-user telecom wallet profile and balance."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TelecomTransaction" },
+      "description": "Per-user immutable telecom transaction ledger."
+    },
+    "/users/{userId}/saved_numbers/{numberId}": {
+      "schema": { "$ref": "#/entities/SavedNumber" },
+      "description": "Per-user saved favorite phone numbers."
+    }
+  }
+}
